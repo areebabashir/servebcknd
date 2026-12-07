@@ -58,6 +58,35 @@ const allowedOrigins = (process.env.CLIENT_ORIGINS || "")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
+const defaultAllowedOrigins = [
+  "https://serve-humanity-main.vercel.app",
+  "https://dasboardservehumanity.vercel.app",
+];
+
+const vercelPreviewOriginPattern =
+  /^https:\/\/[a-z0-9-]+-areeba4390s-projects\.vercel\.app$/i;
+
+function matchesAllowedOrigin(origin) {
+  if (
+    allowedOrigins.includes(origin) ||
+    defaultAllowedOrigins.includes(origin)
+  ) {
+    return true;
+  }
+
+  if (vercelPreviewOriginPattern.test(origin)) {
+    return true;
+  }
+
+  return allowedOrigins.some((pattern) => {
+    if (!pattern.includes("*")) return false;
+    const escaped = pattern
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, "[^/]+");
+    return new RegExp(`^${escaped}$`, "i").test(origin);
+  });
+}
+
 function corsOrigin(origin, callback) {
   if (!origin) {
     return callback(null, true);
@@ -65,7 +94,7 @@ function corsOrigin(origin, callback) {
 
   const normalizedOrigin = origin.replace(/\/+$/, "");
 
-  if (allowedOrigins.includes(normalizedOrigin)) {
+  if (matchesAllowedOrigin(normalizedOrigin)) {
     return callback(null, true);
   }
 
@@ -86,6 +115,7 @@ const corsOptions = {
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
 };
 
 app.use(cors(corsOptions));
@@ -94,7 +124,7 @@ app.use(cors(corsOptions));
 // SECURITY AND MIDDLEWARE
 // --------------------------------------------------
 
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(compression());
 app.use(cookieParser());
 
