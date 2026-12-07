@@ -18,6 +18,12 @@ const chapterSchema = new mongoose.Schema(
     /** Public chapter card / map photo (Cloudinary). */
     imageUrl: { type: String, default: "" },
     imagePublicId: { type: String, default: "" },
+    /** Public profile (website chapter detail page) */
+    description: { type: String, default: "", trim: true, maxlength: 400 },
+    details: { type: String, default: "", trim: true, maxlength: 8000 },
+    address: { type: String, default: "", trim: true, maxlength: 240 },
+    contactPhone: { type: String, default: "", trim: true, maxlength: 40 },
+    contactEmail: { type: String, default: "", trim: true, lowercase: true, maxlength: 120 },
     president: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     status: { type: String, enum: ["active", "inactive"], default: "active" },
     established: { type: Date, default: null },

@@ -49,6 +49,12 @@ function withDefaultSections(page, sections) {
       hero: stale ? { ...dHero } : { ...dHero, ...rHero },
     };
   }
+  // Home: deep-merge hero so pages saved before the carousel existed still get default slides
+  if (page === "home") {
+    const dHero = defaults.hero && typeof defaults.hero === "object" ? defaults.hero : {};
+    const rHero = remote.hero && typeof remote.hero === "object" ? remote.hero : {};
+    return { ...defaults, ...remote, hero: { ...dHero, ...rHero } };
+  }
   if (page !== "about") {
     return { ...defaults, ...remote };
   }
@@ -77,6 +83,29 @@ function withDefaultSections(page, sections) {
   return merged;
 }
 
+/**
+ * Programs used to be edited inside About → Programs. Until the dedicated Programs page
+ * is saved once, start it from those About programs so no edits are lost.
+ */
+async function unsavedPageSections(page) {
+  if (page === "leadership") return { hero: { title: "Team" }, groups: [] };
+  if (page !== "programs") return DEFAULT_WEBSITE_CONTENT[page] || {};
+  const defaults = DEFAULT_WEBSITE_CONTENT.programs || {};
+  const about = await SiteContent.findOne({ page: "about" }).lean();
+  const legacy = about?.sections?.programs;
+  if (!legacy || !Array.isArray(legacy.items) || !legacy.items.length) return defaults;
+  return {
+    hero: {
+      ...(defaults.hero || {}),
+      ...(legacy.eyebrow ? { eyebrow: legacy.eyebrow } : {}),
+      ...(legacy.title ? { title: legacy.title } : {}),
+      ...(legacy.titleHighlight !== undefined ? { titleHighlight: legacy.titleHighlight } : {}),
+      ...(legacy.description ? { description: legacy.description } : {}),
+    },
+    items: legacy.items,
+  };
+}
+
 /** Public: all published pages (or one page). */
 export async function getPublicWebsite(req, res, next) {
   try {
@@ -90,7 +119,7 @@ export async function getPublicWebsite(req, res, next) {
         doc = {
           page,
           // Team page: empty until CMS saves — no dummy roster
-          sections: page === "leadership" ? { hero: { title: "Team" }, groups: [] } : DEFAULT_WEBSITE_CONTENT[page] || {},
+          sections: await unsavedPageSections(page),
           published: true,
         };
       } else {
@@ -101,16 +130,14 @@ export async function getPublicWebsite(req, res, next) {
 
     const docs = await SiteContent.find({ published: true }).lean();
     const byPage = Object.fromEntries(docs.map((d) => [d.page, d]));
-    const data = WEBSITE_PAGES.map((p) => {
-      if (byPage[p]) {
-        return { ...byPage[p], sections: withDefaultSections(p, byPage[p].sections) };
-      }
-      return {
-        page: p,
-        sections: DEFAULT_WEBSITE_CONTENT[p] || {},
-        published: true,
-      };
-    });
+    const data = await Promise.all(
+      WEBSITE_PAGES.map(async (p) => {
+        if (byPage[p]) {
+          return { ...byPage[p], sections: withDefaultSections(p, byPage[p].sections) };
+        }
+        return { page: p, sections: await unsavedPageSections(p), published: true };
+      }),
+    );
     res.json({ success: true, data });
   } catch (err) {
     next(err);
@@ -128,19 +155,21 @@ export async function listWebsitePages(req, res, next) {
       .sort({ page: 1 })
       .lean();
     const byPage = Object.fromEntries(docs.map((d) => [d.page, d]));
-    const data = WEBSITE_PAGES.map((p) => {
-      if (byPage[p]) {
-        return { ...byPage[p], sections: withDefaultSections(p, byPage[p].sections) };
-      }
-      return {
-        _id: null,
-        page: p,
-        sections: DEFAULT_WEBSITE_CONTENT[p] || {},
-        published: true,
-        updatedAt: null,
-        updatedBy: null,
-      };
-    });
+    const data = await Promise.all(
+      WEBSITE_PAGES.map(async (p) => {
+        if (byPage[p]) {
+          return { ...byPage[p], sections: withDefaultSections(p, byPage[p].sections) };
+        }
+        return {
+          _id: null,
+          page: p,
+          sections: await unsavedPageSections(p),
+          published: true,
+          updatedAt: null,
+          updatedBy: null,
+        };
+      }),
+    );
     res.json({ success: true, data });
   } catch (err) {
     next(err);
@@ -163,7 +192,7 @@ export async function getWebsitePage(req, res, next) {
       doc = {
         _id: null,
         page,
-        sections: DEFAULT_WEBSITE_CONTENT[page] || {},
+        sections: await unsavedPageSections(page),
         published: true,
         updatedAt: null,
         updatedBy: null,
@@ -247,17 +276,22 @@ export async function uploadWebsiteImage(req, res, next) {
       return res.status(403).json({ success: false, message: "Access denied." });
     }
     if (!req.file) {
-      return res.status(400).json({ success: false, message: "No image uploaded." });
+      return res.status(400).json({ success: false, message: "No file uploaded." });
     }
     const mime = String(req.file.mimetype || "").toLowerCase();
-    if (!/^image\//.test(mime)) {
-      return res.status(400).json({ success: false, message: "Only image files are allowed." });
+    const isVideo = /^video\//.test(mime);
+    if (!isVideo && !/^image\//.test(mime)) {
+      return res.status(400).json({ success: false, message: "Only image or video files are allowed." });
     }
-    const result = await uploadToCloudinary(req.file, "serve-humanity/website/gallery");
+    const result = await uploadToCloudinary(
+      req.file,
+      isVideo ? "serve-humanity/website/videos" : "serve-humanity/website/gallery",
+    );
     res.status(201).json({
       success: true,
       data: {
         url: result.secure_url,
+        mediaType: isVideo ? "video" : "image",
         publicId: result.public_id,
         width: result.width,
         height: result.height,

@@ -854,7 +854,7 @@ export async function updateUser(req, res, next) {
           "isActive",
         ]
       : asAssigner
-        ? ["name", "email", "phone", "avatar", "chapterRole", "isActive"]
+        ? ["name", "email", "phone", "avatar", "chapterRole", "cabinetMember", "isActive"]
         : ["teamDirector"];
 
     for (const key of allowed) {
@@ -881,6 +881,23 @@ export async function updateUser(req, res, next) {
     }
     if (updates.cabinetMember === "" || updates.cabinetMember === "none") {
       updates.cabinetMember = null;
+    }
+
+    if (!isLeader && asAssigner && updates.cabinetMember) {
+      const cabinetMember = await User.findById(updates.cabinetMember);
+      if (
+        !cabinetMember ||
+        !isCabinetRole(cabinetMember.chapterRole) ||
+        String(cabinetMember.chapter) !== String(cid) ||
+        cabinetMember.isActive === false ||
+        cabinetMember.membershipStatus === "pending"
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Pick an active cabinet member from your chapter.",
+        });
+      }
+      updates.teamDirector = null;
     }
 
     // Cabinet: claim unassigned team members + assign them to a director
@@ -919,13 +936,12 @@ export async function updateUser(req, res, next) {
       }
     }
 
-    // President / VP: create/change VP & cabinet seats only — members join via cabinet verification
+    // President / VP assign members to cabinet seats; cabinet heads assign their directors.
     if (!isLeader && asAssigner) {
-      if (updates.teamDirector !== undefined || updates.cabinetMember !== undefined) {
+      if (updates.teamDirector !== undefined) {
         return res.status(403).json({
           success: false,
-          message:
-            "President and VPs do not assign members. Cabinet heads assign approved members to directors.",
+          message: "President and VPs assign members to cabinet seats, not directly to directors.",
         });
       }
       if (updates.chapterRole !== undefined) {

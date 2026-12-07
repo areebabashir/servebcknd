@@ -1,5 +1,76 @@
 /** Default public-site CMS content (mirrors current frontend copy). */
 
+const unsplash = (id) => `https://images.unsplash.com/${id}?w=1920&q=80&auto=format&fit=crop`;
+
+/** Home hero carousel. Empty mediaUrl = the frontend's bundled banner photo. */
+export const HERO_SLIDE_DEFAULTS = [
+  {
+    mediaType: "image",
+    mediaUrl: "",
+    eyebrow: "Humanitarian welfare · Since 2014",
+    titlePrefix: "Together We",
+    titleHighlight: "Build Hope",
+    subtitle:
+      "A world where compassion meets action. Join thousands of volunteers creating lasting change in communities that need it most.",
+    primaryCta: "Donate Now",
+    primaryCtaLink: "/donate",
+    secondaryCta: "Need Support",
+    secondaryCtaLink: "/volunteer",
+  },
+  {
+    mediaType: "image",
+    mediaUrl: unsplash("photo-1593113598332-cd288d649433"),
+    eyebrow: "Monthly ration drives · Verified families",
+    titlePrefix: "No Family",
+    titleHighlight: "Should Sleep Hungry",
+    subtitle:
+      "Our volunteers pack and deliver monthly ration bags to verified families: flour, rice, lentils, oil and the essentials that keep a household going.",
+    primaryCta: "Sponsor a Ration Bag",
+    primaryCtaLink: "/donate",
+    secondaryCta: "",
+    secondaryCtaLink: "",
+  },
+  {
+    mediaType: "image",
+    mediaUrl: unsplash("photo-1497486751825-1233686d5d80"),
+    eyebrow: "School fees · Books · Uniforms",
+    titlePrefix: "Every Child",
+    titleHighlight: "Deserves a Classroom",
+    subtitle:
+      "We cover school fees and supplies for children who would otherwise drop out, so poverty never decides how far a child can go.",
+    primaryCta: "Fund a Child's Education",
+    primaryCtaLink: "/donate",
+    secondaryCta: "",
+    secondaryCtaLink: "",
+  },
+  {
+    mediaType: "image",
+    mediaUrl: unsplash("photo-1576765608535-5f04d1e3f289"),
+    eyebrow: "Medical support · Free health camps",
+    titlePrefix: "Healing Shouldn't",
+    titleHighlight: "Depend on Income",
+    subtitle:
+      "From free medical camps to covering surgeries and medicines, we connect patients in need with the care they deserve.",
+    primaryCta: "Support a Patient",
+    primaryCtaLink: "/donate",
+    secondaryCta: "",
+    secondaryCtaLink: "",
+  },
+  {
+    mediaType: "image",
+    mediaUrl: unsplash("photo-1469571486292-0ba58a3f068b"),
+    eyebrow: "Local chapters · One shared mission",
+    titlePrefix: "One Movement.",
+    titleHighlight: "Countless Hands.",
+    subtitle:
+      "Chapters run by people who know their communities, working together so help reaches the right hands every time.",
+    primaryCta: "Find Your Chapter",
+    primaryCtaLink: "/chapters",
+    secondaryCta: "",
+    secondaryCtaLink: "",
+  },
+];
+
 export const DEFAULT_WEBSITE_CONTENT = {
   home: {
     hero: {
@@ -12,14 +83,8 @@ export const DEFAULT_WEBSITE_CONTENT = {
       primaryCtaLink: "/donate",
       secondaryCta: "Need Support",
       secondaryCtaLink: "/volunteer",
+      slides: HERO_SLIDE_DEFAULTS,
     },
-    stats: [
-      { label: "Families Helped", value: "48,200+" },
-      { label: "Volunteers", value: "12,500" },
-      { label: "City Chapters", value: "36" },
-      { label: "Food Packages", value: "210K" },
-      { label: "Donations Raised", value: "Rs. 84M" },
-    ],
     aboutTeaser: {
       eyebrow: "Who we are",
       title: "Serving humanity with transparency and heart",

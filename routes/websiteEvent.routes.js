@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { protect, requireFullAccessOr } from "../middleware/auth.js";
 import {
   listPublicEvents,
+  getPublicEvent,
   registerForEvent,
   listEvents,
   createEvent,
@@ -25,6 +26,7 @@ const registerLimit = rateLimit({
 const router = Router();
 
 router.get("/public", listPublicEvents);
+router.get("/public/:id", getPublicEvent);
 router.post("/:id/register", registerLimit, registerForEvent);
 
 router.use(protect);

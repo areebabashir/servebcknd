@@ -10,6 +10,29 @@ import { TEAM_HEAD_ROLES } from "../lib/teamHeads.js";
 import { uploadToCloudinary } from "../middleware/upload.js";
 
 const PRESIDENT_FIELDS = "name email phone avatar systemRole chapterRole lastLogin isActive";
+
+/** Free-text public profile fields editable from the CEO dashboard. */
+const PROFILE_FIELDS = ["description", "details", "address", "contactPhone", "contactEmail"];
+
+function pickProfileFields(body) {
+  const out = {};
+  for (const key of PROFILE_FIELDS) {
+    if (body?.[key] !== undefined) out[key] = String(body[key] ?? "").trim();
+  }
+  return out;
+}
+
+function publicDonationAccounts(chapter) {
+  return (chapter.donationAccounts || [])
+    .filter((a) => a && String(a.accountNumber || "").trim())
+    .map((a) => ({
+      bankName: a.bankName || "",
+      accountTitle: a.accountTitle || "",
+      accountNumber: a.accountNumber || "",
+      iban: a.iban || "",
+      note: a.note || "",
+    }));
+}
 const CASE_DOC_TYPES = ["health", "marriage", "fee", "ration"];
 
 async function fundsRaisedByChapterIds() {
@@ -167,23 +190,60 @@ export async function getPublicChapters(req, res, next) {
       name: c.name,
       city: c.city,
       imageUrl: c.imageUrl || "",
+      description: c.description || "",
+      established: c.established || null,
       president: c.president?.name || "TBD",
       members: memberMap.get(String(c._id)) ?? c.memberCount ?? 0,
       projects: caseMap.get(String(c._id)) ?? c.casesClosed ?? 0,
       events: c.totalEvents ?? 0,
       fundsRaised: resolveFundsRaised(c._id, c.fundsRaised, liveMap),
-      donationAccounts: (c.donationAccounts || [])
-        .filter((a) => a && String(a.accountNumber || "").trim())
-        .map((a) => ({
-          bankName: a.bankName || "",
-          accountTitle: a.accountTitle || "",
-          accountNumber: a.accountNumber || "",
-          iban: a.iban || "",
-          note: a.note || "",
-        })),
+      donationAccounts: publicDonationAccounts(c),
     }));
 
     res.json({ success: true, total: data.length, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Public: one active chapter's profile for the website chapter detail page. */
+export async function getPublicChapter(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: "Chapter not found." });
+    }
+    const c = await Chapter.findOne({ _id: req.params.id, status: "active" })
+      .populate("president", "name")
+      .lean();
+    if (!c) return res.status(404).json({ success: false, message: "Chapter not found." });
+
+    const [liveMap, memberMap, caseMap] = await Promise.all([
+      fundsRaisedByChapterIds(),
+      userMemberCountsByChapterIds([c._id]),
+      caseCountsByChapterIds([c._id]),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        id: String(c._id),
+        name: c.name,
+        city: c.city,
+        imageUrl: c.imageUrl || "",
+        description: c.description || "",
+        details: c.details || "",
+        address: c.address || "",
+        contactPhone: c.contactPhone || "",
+        contactEmail: c.contactEmail || "",
+        established: c.established || null,
+        president: c.president?.name || "TBD",
+        members: memberMap.get(String(c._id)) ?? c.memberCount ?? 0,
+        projects: caseMap.get(String(c._id)) ?? c.casesClosed ?? 0,
+        events: c.totalEvents ?? 0,
+        fundsRaised: resolveFundsRaised(c._id, c.fundsRaised, liveMap),
+        donationAccounts: publicDonationAccounts(c),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -284,6 +344,7 @@ export async function createChapter(req, res, next) {
       budgetThreshold: Number(budgetThreshold) > 0 ? Number(budgetThreshold) : 100000,
       imageUrl: "",
       imagePublicId: "",
+      ...pickProfileFields(req.body),
     });
 
     if (req.file) {
@@ -635,6 +696,7 @@ export async function updateChapter(req, res, next) {
     for (const key of allowed) {
       if (req.body?.[key] !== undefined) updates[key] = req.body[key];
     }
+    Object.assign(updates, pickProfileFields(req.body));
 
     const chapter = await Chapter.findByIdAndUpdate(req.params.id, updates, {
       new: true,

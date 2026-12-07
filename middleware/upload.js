@@ -13,7 +13,7 @@ function isAllowedUpload(file) {
   const mime = String(file.mimetype || "").toLowerCase();
   const ext = path.extname(file.originalname || "").toLowerCase();
   if (/^image\/(jpeg|jpg|png|webp|gif)$/.test(mime)) return true;
-  if (/^video\/(mp4|mov|avi|quicktime)$/.test(mime)) return true;
+  if (/^video\/(mp4|mov|avi|quicktime|webm)$/.test(mime)) return true;
   if (mime === "application/pdf" || ext === ".pdf") return true;
   // Browsers sometimes send PDFs as octet-stream
   if (mime === "application/octet-stream" && (ext === ".pdf" || ext === ".xlsx" || ext === ".xls"))

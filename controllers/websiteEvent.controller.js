@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import WebsiteEvent from "../models/WebsiteEvent.js";
 import EventRegistration from "../models/EventRegistration.js";
 import { sendEmail } from "../utils/email.js";
@@ -40,8 +41,8 @@ function formatPublicEvent(doc) {
         })
         .toUpperCase()
     : "";
-  const chapterName =
-    d.chapter && typeof d.chapter === "object" ? d.chapter.name || "" : "";
+  const chapterObj = d.chapter && typeof d.chapter === "object" ? d.chapter : null;
+  const chapterName = chapterObj ? chapterObj.name || "" : "";
   return {
     id: String(d._id),
     title: d.title,
@@ -50,9 +51,20 @@ function formatPublicEvent(doc) {
     location: d.location,
     capacity: d.capacity || "",
     description: d.description || "",
+    details: d.details || "",
+    imageUrl: d.imageUrl || "",
+    time: d.time || "",
     chapterName,
+    chapterId: chapterObj?._id ? String(chapterObj._id) : null,
+    chapterCity: chapterObj ? chapterObj.city || "" : "",
     days,
   };
+}
+
+/** CEO form: optional chapter link ("" / null = org-wide). */
+function chapterFromBody(body) {
+  const id = body?.chapter;
+  return id && mongoose.isValidObjectId(id) ? id : null;
 }
 
 function parseEventFields(body) {
@@ -60,6 +72,9 @@ function parseEventFields(body) {
   const location = String(body?.location || "").trim();
   const capacity = String(body?.capacity || "").trim();
   const description = String(body?.description || "").trim();
+  const details = String(body?.details || "").trim();
+  const imageUrl = String(body?.imageUrl || "").trim();
+  const time = String(body?.time || "").trim();
   const dateRaw = body?.date;
   if (!title || !location || !dateRaw) {
     return {
@@ -76,6 +91,9 @@ function parseEventFields(body) {
       location,
       capacity,
       description,
+      details,
+      imageUrl,
+      time,
       date,
       published: body?.published !== false,
       sortOrder: Number(body?.sortOrder) || 0,
@@ -113,6 +131,37 @@ export async function listPublicEvents(req, res, next) {
     }
 
     res.json({ success: true, data: docs.map(formatPublicEvent) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /website-events/public/:id — one published event + its chapter's donation accounts. */
+export async function getPublicEvent(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: "Event not found." });
+    }
+    const doc = await WebsiteEvent.findOne({ _id: req.params.id, published: true })
+      .populate("chapter", "name city status donationAccounts")
+      .lean();
+    if (!doc) return res.status(404).json({ success: false, message: "Event not found." });
+
+    const chapter = doc.chapter && typeof doc.chapter === "object" ? doc.chapter : null;
+    const donationAccounts =
+      chapter && chapter.status !== "inactive"
+        ? (chapter.donationAccounts || [])
+            .filter((a) => a && String(a.accountNumber || "").trim())
+            .map((a) => ({
+              bankName: a.bankName || "",
+              accountTitle: a.accountTitle || "",
+              accountNumber: a.accountNumber || "",
+              iban: a.iban || "",
+              note: a.note || "",
+            }))
+        : [];
+
+    res.json({ success: true, data: { ...formatPublicEvent(doc), donationAccounts } });
   } catch (err) {
     next(err);
   }
@@ -194,7 +243,7 @@ export async function createEvent(req, res, next) {
     }
     const doc = await WebsiteEvent.create({
       ...parsed.fields,
-      chapter: null,
+      chapter: chapterFromBody(req.body),
       createdBy: req.user?._id || null,
     });
     res.status(201).json({ success: true, data: doc });
@@ -207,10 +256,14 @@ export async function createEvent(req, res, next) {
 export async function updateEvent(req, res, next) {
   try {
     const updates = {};
+    if (req.body?.chapter !== undefined) updates.chapter = chapterFromBody(req.body);
     if (req.body?.title != null) updates.title = String(req.body.title).trim();
     if (req.body?.location != null) updates.location = String(req.body.location).trim();
     if (req.body?.capacity != null) updates.capacity = String(req.body.capacity).trim();
     if (req.body?.description != null) updates.description = String(req.body.description).trim();
+    if (req.body?.details != null) updates.details = String(req.body.details).trim();
+    if (req.body?.imageUrl != null) updates.imageUrl = String(req.body.imageUrl).trim();
+    if (req.body?.time != null) updates.time = String(req.body.time).trim();
     if (req.body?.published != null) updates.published = Boolean(req.body.published);
     if (req.body?.sortOrder != null) updates.sortOrder = Number(req.body.sortOrder) || 0;
     if (req.body?.date != null) {
@@ -335,6 +388,9 @@ export async function updateChapterEvent(req, res, next) {
     if (req.body?.location != null) updates.location = String(req.body.location).trim();
     if (req.body?.capacity != null) updates.capacity = String(req.body.capacity).trim();
     if (req.body?.description != null) updates.description = String(req.body.description).trim();
+    if (req.body?.details != null) updates.details = String(req.body.details).trim();
+    if (req.body?.imageUrl != null) updates.imageUrl = String(req.body.imageUrl).trim();
+    if (req.body?.time != null) updates.time = String(req.body.time).trim();
     if (req.body?.published != null) updates.published = Boolean(req.body.published);
     if (req.body?.sortOrder != null) updates.sortOrder = Number(req.body.sortOrder) || 0;
     if (req.body?.date != null) {

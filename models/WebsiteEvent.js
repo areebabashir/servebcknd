@@ -11,6 +11,10 @@ const websiteEventSchema = new mongoose.Schema(
     location: { type: String, required: true, trim: true, maxlength: 120 },
     capacity: { type: String, default: "", trim: true, maxlength: 80 },
     description: { type: String, default: "", trim: true, maxlength: 1000 },
+    /** Long text for the public event detail page */
+    details: { type: String, default: "", trim: true, maxlength: 8000 },
+    imageUrl: { type: String, default: "", trim: true },
+    time: { type: String, default: "", trim: true, maxlength: 60 },
     published: { type: Boolean, default: true, index: true },
     sortOrder: { type: Number, default: 0 },
     /** null = org-wide; set when a chapter president posts */

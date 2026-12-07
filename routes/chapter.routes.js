@@ -10,6 +10,7 @@ import { upload } from "../middleware/upload.js";
 import {
   getAllChapters,
   getPublicChapters,
+  getPublicChapter,
   getChapter,
   getChapterHeads,
   getChapterDetails,
@@ -25,6 +26,7 @@ import {
 const router = Router();
 
 router.get("/public", getPublicChapters);
+router.get("/public/:id", getPublicChapter);
 router.get("/", getAllChapters);
 router.get("/:id/heads", getChapterHeads);
 router.get("/:id/details", protect, requireCeoDashboard, getChapterDetails);

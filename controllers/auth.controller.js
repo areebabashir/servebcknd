@@ -94,7 +94,7 @@ export async function register(req, res, next) {
     }
 
     const cabinetRole = String(requestedCabinetRole || team || "").trim();
-    if (!JOINABLE_CABINET_ROLES.includes(cabinetRole)) {
+    if (cabinetRole && !JOINABLE_CABINET_ROLES.includes(cabinetRole)) {
       return res.status(400).json({
         success: false,
         message:
@@ -129,14 +129,16 @@ export async function register(req, res, next) {
       isActive: true,
     });
 
-    const teamLabel = TEAM_LABEL[cabinetRole] || cabinetRole;
+    const teamLabel = TEAM_LABEL[cabinetRole] || "Unassigned";
     const approvers = await findJoinApprovers(chapterDoc._id, cabinetRole);
 
     const notifTitle = `New member join request — ${chapterDoc.name}`;
     const notifBody = [
-      `${user.name} (${user.email}) requested to join the ${teamLabel} team.`,
+      `${user.name} (${user.email}) requested to join the chapter.`,
       `Chapter: ${chapterDoc.name}${chapterDoc.city ? ` (${chapterDoc.city})` : ""}.`,
-      `This request goes to the president, both vice presidents, and the ${teamLabel} cabinet head.`,
+      cabinetRole
+        ? `Requested team: ${teamLabel}. This request goes to the president, both vice presidents, and the ${teamLabel} cabinet head.`
+        : "The president and vice presidents can approve this request and assign the member to a cabinet team.",
       `Any one of them can approve. Until then, they cannot log in.`,
       `Open Team & Roles to approve or reject.`,
     ].join("\n");
@@ -196,7 +198,7 @@ export async function register(req, res, next) {
       success: true,
       pendingApproval: true,
       message:
-        "Registration submitted. Wait for the president, a vice president, or that team's cabinet head to approve before you can log in.",
+        "Registration submitted. Wait for the president or a vice president to approve your request before you can log in.",
       data: {
         email: user.email,
         chapter: { _id: chapterDoc._id, name: chapterDoc.name, city: chapterDoc.city },
